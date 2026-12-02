@@ -2,11 +2,10 @@
 
 ![Platform Banner](banner.webp)
 
-[![Quality Gate](https://github.com)](https://github.com)
-![Ansible](https://shields.io)
-![Platform](https://shields.io)
-![Traefik](https://shields.io)
-![License](https://shields.io)
+[![Quality Gate](https://github.com/aalekseenkov/all-in-one/actions/workflows/lint.yml/badge.svg)](https://github.com/aalekseenkov/all-in-one/actions/workflows/lint.yml)
+![Ansible](https://img.shields.io/badge/ansible-2.15%2B-brightgreen?logo=ansible)
+![Platform](https://img.shields.io/badge/ubuntu-24.04%20%7C%2026.04-brightgreen?logo=ubuntu)
+![License](https://img.shields.io/github/license/aalekseenkov/all-in-one?color=brightgreen)
 
 **Turn a bare Ubuntu VPS into a hardened, modular, multi-domain hosting platform in 5 minutes.**
 
