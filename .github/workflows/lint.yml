@@ -24,8 +24,7 @@ jobs:
       - name: "Install Dependencies"
         run: |
           pip install pre-commit ansible-lint yamllint ansible-core
-          ansible-galaxy collection install ansible.posix community.general
-          community.docker
+          ansible-galaxy collection install ansible.posix community.general community.docker
 
       - name: "Run Pre-Commit"
         run: pre-commit run --all-files
