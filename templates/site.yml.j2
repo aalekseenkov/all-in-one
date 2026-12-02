@@ -1,0 +1,31 @@
+services:
+  {{ item.name }}:
+    image: "{{ item.image }}"
+    container_name: "{{ item.name }}"
+    restart: "unless-stopped"
+{% if item.env is defined and item.env %}
+    environment:
+{% for key, val in item.env.items() %}
+      {{ key }}: "{{ val }}"
+{% endfor %}
+{% endif %}
+{% if item.volumes is defined and item.volumes %}
+    volumes:
+{% for vol in item.volumes %}
+      - "{{ vol }}"
+{% endfor %}
+{% endif %}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.{{ item.name }}.rule=Host(`{{ item.domain }}`)"
+      - "traefik.http.routers.{{ item.name }}.entrypoints=https"
+{% if item.enable_ip_allowlist | default(false) | bool %}
+      - "traefik.http.routers.{{ item.name }}.middlewares=ip-allowlist@docker"
+{% endif %}
+      - "traefik.http.services.{{ item.name }}.loadbalancer.server.port={{ item.port | default(80) }}"
+    networks:
+      - "{{ docker_network_name }}"
+
+networks:
+  {{ docker_network_name }}:
+    external: true

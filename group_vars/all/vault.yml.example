@@ -1,0 +1,11 @@
+---
+
+# Copy this file to group_vars/all/vault.yml and encrypt it with:
+# ansible-vault encrypt group_vars/all/vault.yml
+
+# Generate htpasswd string with: htpasswd -nb admin yourpassword
+vault_traefik_dashboard_auth: "admin:$apr1$examplehashreplacewithyours"
+
+vault_grafana_admin_password: "StrongGrafanaPassword123!"
+vault_mysql_root_password: "StrongMysqlRootPassword123!"
+vault_mysql_user_password: "StrongMysqlUserPassword123!"

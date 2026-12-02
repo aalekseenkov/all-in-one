@@ -1,0 +1,24 @@
+---
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+      - id: check-added-large-files
+
+  - repo: local
+    hooks:
+      - id: yamllint
+        name: yamllint (local)
+        entry: yamllint
+        language: system
+        types: [yaml]
+        args: ["-d", "{extends: default, rules: {line-length: disable, truthy: disable}}"]
+
+      - id: ansible-lint
+        name: ansible-lint (local)
+        entry: "sh -c 'PYTHONWARNINGS=ignore::DeprecationWarning ansible-lint -c .ansible-lint.yml \"$@\"' --"
+        language: system
+        types: [yaml]

@@ -1,0 +1,25 @@
+services:
+  grafana:
+    image: "grafana/grafana:{{ grafana_version }}"
+    container_name: "grafana"
+    restart: "unless-stopped"
+    environment:
+      GF_SECURITY_ADMIN_USER: "{{ grafana_admin_user }}"
+      GF_SECURITY_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+    volumes:
+      - "grafana_data:/var/lib/grafana"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`{{ grafana_domain }}`)"
+      - "traefik.http.routers.grafana.entrypoints=https"
+      - "traefik.http.routers.grafana.middlewares=ip-allowlist@docker"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+    networks:
+      - "{{ docker_network_name }}"
+
+networks:
+  {{ docker_network_name }}:
+    external: true
+
+volumes:
+  grafana_data:

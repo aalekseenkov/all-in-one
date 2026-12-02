@@ -1,0 +1,26 @@
+---
+extends: default
+
+rules:
+  # Enforce double quotes only where quotes are intentionally present
+  # Will NOT complain about unquoted strings,
+  # but will trigger an error on any single quotes
+  quoted-strings:
+    level: error
+    quote-type: double
+    required: false
+
+  # Compatibility blocks for ansible-lint integration
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true
+  line-length:
+    level: error
+    max: 160
+    allow-non-breakable-words: true

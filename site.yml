@@ -1,0 +1,236 @@
+---
+- name: "Deploy All-in-One VPS Platform"
+  hosts: "nodes"
+  remote_user: "{{ admin_user }}"
+  become: true
+
+  tasks:
+    - name: "System: Install Docker and required packages"
+      tags: ["system", "docker"]
+      block:
+        - name: "System: Install prerequisite packages"
+          ansible.builtin.apt:
+            name:
+              - "ca-certificates"
+              - "curl"
+              - "gnupg"
+              - "ufw"
+              - "python3-docker"
+            state: "present"
+            update_cache: true
+
+        - name: "Docker: Ensure keyrings directory exists"
+          ansible.builtin.file:
+            path: "/etc/apt/keyrings"
+            state: "directory"
+            mode: "0755"
+
+        - name: "Docker: Download official GPG key"
+          ansible.builtin.get_url:
+            url: "https://docker.com"
+            dest: "/etc/apt/keyrings/docker.asc"
+            mode: "0644"
+
+        - name: "Docker: Add official APT repository"
+          ansible.builtin.apt_repository:
+            repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://docker.com {{ ansible_distribution_release }} stable"
+            state: "present"
+            filename: "docker"
+
+        - name: "Docker: Install Docker Engine and Compose plugin"
+          ansible.builtin.apt:
+            name:
+              - "docker-ce"
+              - "docker-ce-cli"
+              - "containerd.io"
+              - "docker-buildx-plugin"
+              - "docker-compose-plugin"
+            state: "present"
+            update_cache: true
+
+        - name: "Docker: Add admin user to docker group"
+          ansible.builtin.user:
+            name: "{{ admin_user }}"
+            groups: "docker"
+            append: true
+
+        - name: "Docker: Ensure service is started and enabled"
+          ansible.builtin.service:
+            name: "docker"
+            state: "started"
+            enabled: true
+
+    - name: "Security: Configure UFW Firewall"
+      tags: ["system", "firewall"]
+      block:
+        - name: "UFW: Allow essential ports"
+          community.general.ufw:
+            rule: "allow"
+            port: "{{ item }}"
+            proto: "tcp"
+          loop:
+            - "22"
+            - "80"
+            - "443"
+            - "{{ mysql_port | string }}"
+
+        - name: "UFW: Enable firewall with default deny incoming"
+          community.general.ufw:
+            state: "enabled"
+            policy: "deny"
+            direction: "incoming"
+
+    - name: "Platform: Prepare directories, network, and IP AllowList"
+      tags: ["traefik", "database", "monitoring", "sites"]
+      block:
+        - name: "Platform: Create base deployment directory"
+          ansible.builtin.file:
+            path: "{{ base_deploy_path }}"
+            state: "directory"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0750"
+
+        - name: "Platform: Create external Docker proxy network"
+          community.docker.docker_network:
+            name: "{{ docker_network_name }}"
+            state: "present"
+
+        - name: "Security: Detect controller current public IPv4"
+          ansible.builtin.uri:
+            url: "https://ipify.org"
+            return_content: true
+          register: current_controller_ip
+          delegate_to: "localhost"
+          become: false
+          when:
+            - traefik_auto_allow_current_ip | bool
+            - not ansible_check_mode
+
+        - name: "Security: Build combined IP AllowList"
+          ansible.builtin.set_fact:
+            traefik_allowed_ips: >-
+              {{
+                (
+                  traefik_static_allowed_ips +
+                  ([current_controller_ip.content + '/32'] if (traefik_auto_allow_current_ip | bool and not ansible_check_mode) else [])
+                ) | unique | join(',')
+              }}
+
+    - name: "Module: Deploy Traefik v3 Reverse Proxy"
+      tags: ["traefik"]
+      when: enable_traefik | bool
+      block:
+        - name: "Traefik: Create letsencrypt storage directory"
+          ansible.builtin.file:
+            path: "{{ base_deploy_path }}/letsencrypt"
+            state: "directory"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0700"
+
+        - name: "Traefik: Render compose configuration"
+          ansible.builtin.template:
+            src: "templates/traefik.yml.j2"
+            dest: "{{ base_deploy_path }}/traefik.yml"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0600"
+          no_log: true
+
+        - name: "Traefik: Start or update service"
+          community.docker.docker_compose_v2:
+            project_src: "{{ base_deploy_path }}"
+            project_name: "traefik"
+            files:
+              - "traefik.yml"
+            state: "present"
+
+    - name: "Module: Deploy MariaDB Database"
+      tags: ["database"]
+      when: enable_database | bool
+      block:
+        - name: "MariaDB: Render compose configuration"
+          ansible.builtin.template:
+            src: "templates/mariadb.yml.j2"
+            dest: "{{ base_deploy_path }}/mariadb.yml"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0600"
+          no_log: true
+
+        - name: "MariaDB: Start or update service"
+          community.docker.docker_compose_v2:
+            project_src: "{{ base_deploy_path }}"
+            project_name: "mariadb"
+            files:
+              - "mariadb.yml"
+            state: "present"
+
+    - name: "Module: Deploy Grafana Monitoring"
+      tags: ["monitoring"]
+      when: enable_monitoring | bool
+      block:
+        - name: "Grafana: Render compose configuration"
+          ansible.builtin.template:
+            src: "templates/grafana.yml.j2"
+            dest: "{{ base_deploy_path }}/grafana.yml"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0600"
+          no_log: true
+
+        - name: "Grafana: Start or update service"
+          community.docker.docker_compose_v2:
+            project_src: "{{ base_deploy_path }}"
+            project_name: "grafana"
+            files:
+              - "grafana.yml"
+            state: "present"
+
+    - name: "Module: Deploy Diagnostic Whoami Service"
+      tags: ["whoami"]
+      when: enable_whoami | bool
+      block:
+        - name: "Whoami: Render compose configuration"
+          ansible.builtin.template:
+            src: "templates/whoami.yml.j2"
+            dest: "{{ base_deploy_path }}/whoami.yml"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0600"
+
+        - name: "Whoami: Start or update service"
+          community.docker.docker_compose_v2:
+            project_src: "{{ base_deploy_path }}"
+            project_name: "whoami"
+            files:
+              - "whoami.yml"
+            state: "present"
+
+    - name: "Module: Deploy Custom Websites"
+      tags: ["sites"]
+      when: custom_sites | length > 0
+      block:
+        - name: "Sites: Render compose configurations"
+          ansible.builtin.template:
+            src: "templates/site.yml.j2"
+            dest: "{{ base_deploy_path }}/site-{{ item.name }}.yml"
+            owner: "{{ admin_user }}"
+            group: "{{ admin_user }}"
+            mode: "0600"
+          loop: "{{ custom_sites }}"
+          loop_control:
+            label: "{{ item.name }} ({{ item.domain }})"
+          no_log: true
+
+        - name: "Sites: Start or update website containers"
+          community.docker.docker_compose_v2:
+            project_src: "{{ base_deploy_path }}"
+            project_name: "site-{{ item.name }}"
+            files:
+              - "site-{{ item.name }}.yml"
+            state: "present"
+          loop: "{{ custom_sites }}"
+          loop_control:
+            label: "{{ item.name }}"

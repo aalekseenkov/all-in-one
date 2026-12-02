@@ -1,0 +1,54 @@
+---
+- name: "Stage 1: Initial Bootstrap (Root Access)"
+  hosts: nodes
+  remote_user: root
+  gather_facts: false
+  ignore_unreachable: true
+
+  tasks:
+    - name: "Create administrative user"
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        shell: "/bin/bash"
+        groups: sudo
+        append: true
+        state: present
+
+    - name: "Set up authorized key for admin"
+      ansible.posix.authorized_key:
+        user: "{{ admin_user }}"
+        state: "present"
+        key: "{{ lookup('file', admin_ssh_key_path) }}"
+
+    - name: "Allow admin to use sudo without password"
+      ansible.builtin.copy:
+        content: "{{ admin_user }} ALL=(ALL) NOPASSWD:ALL"
+        dest: "/etc/sudoers.d/{{ admin_user }}"
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+
+- name: "Stage 2: SSH Hardening (Admin Access)"
+  hosts: nodes
+  remote_user: "{{ admin_user }}"
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "SSH Hardening: Create priority override config"
+      ansible.builtin.copy:
+        dest: "/etc/ssh/sshd_config.d/00-ansible-hardening.conf"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+        content: |
+          # Managed by Ansible - Priority 00 ensures this is read first
+          PermitRootLogin no
+          PasswordAuthentication no
+          PubkeyAuthentication yes
+      notify: "Restart SSH"
+
+  handlers:
+    - name: "Restart SSH"
+      ansible.builtin.service:
+        name: "ssh"
+        state: "restarted"

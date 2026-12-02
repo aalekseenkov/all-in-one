@@ -1,0 +1,15 @@
+# Ansible & Python
+*.retry
+*.pyc
+.ansible/
+.ansible-cache/
+.cache/
+
+# Secrets and Local Configs
+*.key
+*.pem
+.vault_pass*
+group_vars/all/vault.yml
+
+# OS specific
+.DS_Store

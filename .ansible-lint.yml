@@ -1,0 +1,27 @@
+---
+# Enforce production-grade quality rules
+profile: production
+
+# Fail on undefined variables and strict rule violations
+strict: true
+
+# List of enabled linting rules
+enable_list:
+  - name[missing]
+  - name[casing]
+  - yaml[brackets-spaces]
+  - yaml[indentation]
+  - jinja[spacing]
+  - jinja[invalid]
+  - command-instead-of-shell
+  - command-instead-of-module
+  - var-naming
+  - role-name
+
+# Disable network calls and external downloads during linting
+offline: true
+
+# Display deprecations as warnings
+# but prevent them from failing the strict profile
+warn_list:
+  - deprecations

@@ -1,0 +1,41 @@
+services:
+  traefik:
+    image: "traefik:{{ traefik_version }}"
+    container_name: "traefik"
+    restart: "unless-stopped"
+    command:
+      - "--api.insecure=false"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.network={{ docker_network_name }}"
+      - "--providers.docker.exposedByDefault=false"
+      - "--entrypoints.http.address=:80"
+      - "--entrypoints.https.address=:443"
+      - "--entrypoints.mysql.address=:{{ mysql_port }}"
+      - "--entrypoints.http.http.redirections.entrypoint.to=https"
+      - "--entrypoints.http.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.https.http.tls.certResolver=le"
+      - "--certificatesresolvers.le.acme.tlschallenge=true"
+      - "--certificatesresolvers.le.acme.email={{ acme_email }}"
+      - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+    networks:
+      - "{{ docker_network_name }}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "{{ mysql_port }}:{{ mysql_port }}"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "./letsencrypt:/letsencrypt"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`{{ traefik_dashboard_domain }}`)"
+      - "traefik.http.routers.dashboard.entrypoints=https"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.middlewares=ip-allowlist,auth"
+      - "traefik.http.middlewares.auth.basicauth.users={{ (vault_traefik_dashboard_auth | default('admin:$apr1$placeholder')) | replace('$', '$$') }}"
+      - "traefik.http.middlewares.ip-allowlist.ipallowlist.sourcerange={{ traefik_allowed_ips }}"
+
+networks:
+  {{ docker_network_name }}:
+    external: true

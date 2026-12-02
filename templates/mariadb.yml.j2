@@ -1,0 +1,29 @@
+services:
+  mariadb:
+    image: "mariadb:{{ mariadb_version }}"
+    container_name: "db"
+    restart: "unless-stopped"
+    environment:
+      MYSQL_ROOT_PASSWORD: "{{ mysql_root_password }}"
+      MYSQL_DATABASE: "{{ mysql_database }}"
+      MYSQL_USER: "{{ mysql_user }}"
+      MYSQL_PASSWORD: "{{ mysql_user_password }}"
+    volumes:
+      - "mariadb_data:/var/lib/mysql"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.tcp.routers.mysql.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.mysql.entrypoints=mysql"
+      - "traefik.tcp.routers.mysql.service=mysql"
+      - "traefik.tcp.routers.mysql.middlewares=mysql-ip-allowlist"
+      - "traefik.tcp.middlewares.mysql-ip-allowlist.ipallowlist.sourcerange={{ traefik_allowed_ips }}"
+      - "traefik.tcp.services.mysql.loadbalancer.server.port=3306"
+    networks:
+      - "{{ docker_network_name }}"
+
+networks:
+  {{ docker_network_name }}:
+    external: true
+
+volumes:
+  mariadb_data:

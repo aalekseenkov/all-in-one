@@ -1,0 +1,63 @@
+---
+
+# --- Access Control & System ---
+admin_user: "deployer"
+admin_ssh_key_path: "~/.ssh/id_ed25519.pub"
+base_deploy_path: "/opt/platform"
+docker_network_name: "proxy-net"
+
+# --- Domain & SSL (Let's Encrypt) ---
+base_domain: "example.com"
+acme_email: "admin@example.com"
+traefik_dashboard_domain: "traefik.{{ base_domain }}"
+
+# --- Security (IP AllowList) ---
+# Set to true to automatically add the controller's current public IPv4 on deploy
+traefik_auto_allow_current_ip: true
+traefik_static_allowed_ips:
+  - "127.0.0.1/32"
+# Example subnet: "178.121.0.0/19"
+
+# --- Core Modules (Feature Toggles) ---
+enable_traefik: true
+enable_monitoring: true
+enable_database: true
+enable_whoami: false
+
+# --- Versions (Pinned for Production Stability) ---
+traefik_version: "v3.1.5"
+grafana_version: "11.3.0"
+mariadb_version: "11.4"
+whoami_version: "v1.10"
+
+# --- Monitoring (Grafana) ---
+grafana_domain: "grafana.{{ base_domain }}"
+grafana_admin_user: "admin"
+grafana_admin_password: "{{ vault_grafana_admin_password | default('changeme_in_vault') }}"
+
+# --- Database (MariaDB / MySQL) ---
+mysql_port: 3306
+mysql_database: "app_db"
+mysql_user: "app_user"
+mysql_root_password: "{{ vault_mysql_root_password | default('changeme_root_in_vault') }}"
+mysql_user_password: "{{ vault_mysql_user_password | default('changeme_user_in_vault') }}"
+
+# --- Custom Websites (Declarative Multi-Domain Hosting) ---
+# Supports static sites, flat-file CMS (Grav), and DB-backed CMS (WordPress)
+custom_sites: []
+# Example configuration:
+# custom_sites:
+#   - name: "landing"
+#     domain: "mysite.com"
+#     image: "nginx:1.27-alpine"
+#     port: 80
+#     volumes:
+#       - "/srv/sites/landing:/usr/share/nginx/html:ro"
+#     enable_ip_allowlist: false
+#   - name: "grav-blog"
+#     domain: "blog.mysite.org"
+#     image: "getgrav/grav:latest"
+#     port: 80
+#     volumes:
+#       - "/srv/sites/grav:/var/www/html"
+#     enable_ip_allowlist: false
