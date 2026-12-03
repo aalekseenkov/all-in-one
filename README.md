@@ -1,4 +1,4 @@
-# All-in-One - VPS Platform in 5 minutes
+# All-in-One VPS Platform in 5 Minutes
 
 ![Platform Banner](banner.webp)
 
